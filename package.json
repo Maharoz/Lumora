@@ -1,0 +1,35 @@
+{
+  "name": "lumora",
+  "productName": "Lumora",
+  "version": "1.0.0",
+  "description": "Lumora \u2013 a beautiful offline course player",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis"
+  },
+  "build": {
+    "appId": "com.personal.lumora",
+    "productName": "Lumora",
+    "files": [
+      "main.js",
+      "preload.js",
+      "sync.js",
+      "src/**/*"
+    ],
+    "win": {
+      "target": "nsis"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "Lumora"
+    },
+    "icon": "build/icon.png"
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0"
+  }
+}

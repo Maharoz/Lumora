@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; media-src 'self' file: blob:; img-src 'self' file: data:; style-src 'self' 'unsafe-inline'" />
+  <title>Lumora</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Header -->
+  <header class="topbar">
+    <div class="logo" id="homeBtn" title="My learning">
+      <img class="logo-img" src="icon.png" alt="" /><span class="logo-text">lumora</span>
+    </div>
+    <div class="divider"></div>
+    <div class="course-title" id="courseTitle">My learning</div>
+    <div class="spacer"></div>
+    <div class="progress-pill hidden" id="progressPill">
+      <svg viewBox="0 0 36 36" class="ring"><circle cx="18" cy="18" r="15" class="ring-bg"/><circle cx="18" cy="18" r="15" class="ring-fg" id="ringFg"/></svg>
+      <span>Your progress</span>
+      <span class="progress-text" id="progressText"></span>
+    </div>
+    <div class="sync-pill hidden" id="syncPill"><span class="sync-dot"></span>Sync <span id="syncAddr"></span></div>
+    <button class="btn-outline" id="addCourseBtn">+ Add course</button>
+  </header>
+
+  <!-- Library -->
+  <main id="libraryView" class="library">
+    <h1>My learning</h1>
+    <p class="muted">Add a folder that contains your downloaded course. Sub-folders become sections, video files become lectures.</p>
+    <div class="cards" id="cards"></div>
+  </main>
+
+  <!-- Player -->
+  <main id="playerView" class="player-layout hidden">
+    <section class="left">
+      <div class="video-wrap" id="videoWrap">
+        <video id="video" preload="metadata"></video>
+        <div class="big-play hidden" id="bigPlay">▶</div>
+        <div class="end-overlay hidden" id="endOverlay">
+          <div class="up-next">Up next</div>
+          <div class="next-title" id="nextTitle"></div>
+          <div class="countdown-ring"><span id="countdown">5</span></div>
+          <div class="end-actions">
+            <button id="cancelNext" class="btn-ghost">Cancel</button>
+            <button id="playNext" class="btn-primary">Play now</button>
+          </div>
+        </div>
+        <div class="controls" id="controls">
+          <div class="seek" id="seek">
+            <div class="seek-buffer" id="seekBuffer"></div>
+            <div class="seek-fill" id="seekFill"></div>
+            <div class="seek-hover" id="seekHover"></div>
+          </div>
+          <div class="ctrl-row">
+            <button class="ic" id="playBtn" title="Play (Space)">▶</button>
+            <button class="ic" id="backBtn" title="Rewind 5s (←)">↺<small>5</small></button>
+            <div class="speed-wrap">
+              <button class="ic txt" id="speedBtn" title="Playback rate">1x</button>
+              <div class="menu hidden" id="speedMenu"></div>
+            </div>
+            <button class="ic" id="fwdBtn" title="Forward 5s (→)">↻<small>5</small></button>
+            <span class="time" id="time">0:00 / 0:00</span>
+            <div class="spacer"></div>
+            <button class="ic" id="prevBtn" title="Previous lecture">⏮</button>
+            <button class="ic" id="nextBtn" title="Next lecture">⏭</button>
+            <div class="vol-wrap">
+              <button class="ic" id="muteBtn" title="Mute (M)">🔊</button>
+              <input type="range" id="volume" min="0" max="1" step="0.05" value="1" />
+            </div>
+            <button class="ic txt" id="ccBtn" title="Captions (C)">CC</button>
+            <button class="ic" id="sidebarBtn" title="Toggle course content">☰</button>
+            <button class="ic" id="fsBtn" title="Fullscreen (F)">⛶</button>
+          </div>
+        </div>
+      </div>
+
+      <nav class="tabs">
+        <button class="tab active" data-tab="overview">Overview</button>
+        <button class="tab" data-tab="notes">Notes</button>
+        <button class="tab" data-tab="resources">Resources</button>
+      </nav>
+      <div class="tab-body">
+        <div class="tab-pane" id="tab-overview">
+          <h2 id="lectureHeading"></h2>
+          <div class="stats" id="stats"></div>
+          <div class="overview-path muted" id="overviewPath"></div>
+        </div>
+        <div class="tab-pane hidden" id="tab-notes">
+          <div class="note-add">
+            <span class="note-time" id="noteTime">0:00</span>
+            <input id="noteInput" placeholder="Create a new note at the current time… (Enter to save)" />
+          </div>
+          <div id="notesList"></div>
+        </div>
+        <div class="tab-pane hidden" id="tab-resources">
+          <div id="resourcesList"></div>
+        </div>
+      </div>
+    </section>
+
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-head">
+        <span>Course content</span>
+        <button class="ic dark" id="closeSidebar" title="Close">✕</button>
+      </div>
+      <div class="sections" id="sections"></div>
+    </aside>
+  </main>
+
+  <script src="renderer.js"></script>
+</body>
+</html>
