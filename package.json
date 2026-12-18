@@ -1,7 +1,7 @@
 {
   "name": "lumora",
   "productName": "Lumora",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Lumora \u2013 a beautiful offline course player",
   "main": "main.js",
   "scripts": {

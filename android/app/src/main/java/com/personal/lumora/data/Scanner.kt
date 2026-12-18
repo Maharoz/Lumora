@@ -71,6 +71,27 @@ object Scanner {
     fun countLectures(root: String): Int =
         File(root).walkTopDown().count { isVideo(it) }
 
+    private val pageExt = setOf("html", "htm")
+    private val mobileSuffix = Regex("""[\s._-]*mobile$""", RegexOption.IGNORE_CASE)
+
+    /**
+     * The HTML page of a text course (a folder with a course page and no videos), or null.
+     * A course can ship "<name>.html" for desktop and "<name> mobile.html" for the phone;
+     * the phone prefers the mobile page and falls back to the other one.
+     * Callers check that the folder has no videos first.
+     */
+    fun textPage(root: String): File? {
+        val pages = File(root).listFiles()
+            ?.filter { it.isFile && !it.name.startsWith(".") && it.extension.lowercase() in pageExt }
+            ?.sortedWith(compareBy(natural) { it.name })
+            .orEmpty()
+        return pages.firstOrNull { mobileSuffix.containsMatchIn(it.nameWithoutExtension) } ?: pages.firstOrNull()
+    }
+
+    /** [textPage] for a folder that has no videos; null for video courses. */
+    fun textCoursePage(root: String): File? =
+        textPage(root)?.takeIf { page -> File(root).walkTopDown().none { isVideo(it) } }
+
     private inline fun <T> retrieve(file: File, block: (MediaMetadataRetriever) -> T): T? {
         val r = MediaMetadataRetriever()
         return try {

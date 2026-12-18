@@ -27,9 +27,12 @@
   <!-- Library -->
   <main id="libraryView" class="library">
     <h1>My learning</h1>
-    <p class="muted">Add a folder that contains your downloaded course. Sub-folders become sections, video files become lectures.</p>
+    <p class="muted">Add a folder that contains your downloaded course. Sub-folders become sections, video files become lectures. A folder with an HTML course page (and no videos) opens as a text course.</p>
     <div class="cards" id="cards"></div>
   </main>
+
+  <!-- Text course: the course page itself is drawn by the main process over this area -->
+  <main id="textView" class="text-view hidden"></main>
 
   <!-- Player -->
   <main id="playerView" class="player-layout hidden">

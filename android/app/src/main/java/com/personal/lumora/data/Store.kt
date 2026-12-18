@@ -53,6 +53,15 @@ object Store {
         SyncClient.requestSync()
     }
 
+    fun setTextProgress(root: String, done: Int, total: Int) {
+        val updated = synchronized(this) {
+            val st = stateFor(root)
+            if (st.textDone == done && st.textTotal == total) false
+            else { st.textDone = done; st.textTotal = total; true }
+        }
+        if (updated) changed()
+    }
+
     /** Persist + notify UI. */
     fun changed() {
         rev.intValue++

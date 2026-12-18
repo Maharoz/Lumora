@@ -12,6 +12,9 @@ data class CourseState(
     var last: String? = null,
     /** Lectures changed on this phone that the PC (main database) has not received yet. */
     val dirty: MutableSet<String> = mutableSetOf(),
+    /** Text courses: lessons completed and total, as last reported by the course page. */
+    var textDone: Int = 0,
+    var textTotal: Int = 0,
 )
 
 @Serializable

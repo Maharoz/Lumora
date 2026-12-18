@@ -50,7 +50,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-private class CourseRow(val root: String, val title: String, val total: Int, val done: Int) {
+private class CourseRow(val root: String, val title: String, val total: Int, val done: Int, val isText: Boolean = false) {
     val progress get() = if (total == 0) 0f else done.toFloat() / total
 }
 
@@ -66,9 +66,9 @@ fun HomeScreen(onOpenCourse: (String) -> Unit) {
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         val path = uri?.let(::treeUriToPath) ?: return@rememberLauncherForActivityResult
         scope.launch {
-            val count = withContext(Dispatchers.IO) { Scanner.countLectures(path) }
-            if (count == 0) {
-                android.widget.Toast.makeText(activity, "No videos found in that folder", android.widget.Toast.LENGTH_LONG).show()
+            val usable = withContext(Dispatchers.IO) { Scanner.countLectures(path) > 0 || Scanner.textPage(path) != null }
+            if (!usable) {
+                android.widget.Toast.makeText(activity, "No videos or course page (.html) found in that folder", android.widget.Toast.LENGTH_LONG).show()
             } else {
                 Store.addRecent(path)
                 onOpenCourse(path)
@@ -134,7 +134,10 @@ private fun LibraryTab(onOpenCourse: (String) -> Unit, onAdd: () -> Unit, onSync
     val rows by produceState<List<CourseRow>?>(null, rev) {
         value = withContext(Dispatchers.IO) {
             Store.data.recent.filter { File(it).isDirectory }.map { root ->
-                CourseRow(root, File(root).name, Scanner.countLectures(root), Store.stateFor(root).completed.size)
+                val st = Store.stateFor(root)
+                val videos = Scanner.countLectures(root)
+                if (videos == 0 && Scanner.textPage(root) != null) CourseRow(root, File(root).name, st.textTotal, st.textDone, isText = true)
+                else CourseRow(root, File(root).name, videos, st.completed.size)
             }
         }
     }
@@ -240,7 +243,12 @@ private fun CourseListItem(row: CourseRow, onClick: () -> Unit, onLongClick: () 
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(row.title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp, lineHeight = 20.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text("${row.total} lectures", color = C.Muted, fontSize = 13.sp, maxLines = 1, modifier = Modifier.padding(top = 2.dp))
+            val count = when {
+                !row.isText -> "${row.total} lectures"
+                row.total > 0 -> "${row.total} lessons · Text course"
+                else -> "Text course"
+            }
+            Text(count, color = C.Muted, fontSize = 13.sp, maxLines = 1, modifier = Modifier.padding(top = 2.dp))
             Spacer(Modifier.height(6.dp))
             LinearProgressIndicator(
                 progress = { row.progress },
@@ -263,7 +271,7 @@ private fun EmptyLibrary(onAdd: () -> Unit) {
         Spacer(Modifier.height(20.dp))
         Text("No courses yet", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
         Text(
-            "Add a folder with your downloaded course. Sub-folders become sections, videos become lectures.",
+            "Add a folder with your downloaded course. Sub-folders become sections, videos become lectures. A folder with an HTML course page opens as a text course.",
             color = C.Muted, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp, bottom = 20.dp),
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         )

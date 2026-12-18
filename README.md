@@ -53,6 +53,22 @@ Lumora never changes the course folder. Your progress is stored separately:
 - Desktop: `%APPDATA%\Lumora\courseplayer-data.json`
 - Android: the app's private storage
 
+### Text courses (HTML)
+
+A folder that holds an HTML course page and **no videos** opens as a text course:
+
+```
+MCP course/
+├── MCP course.html          → opened by the desktop app
+└── MCP course mobile.html   → opened by the Android app
+```
+
+- The Android app prefers a page whose name ends in `mobile` (`… mobile.html`, `…-mobile.html`, `…_mobile.html`). The desktop app prefers the other page. Each falls back to whichever page exists.
+- The page runs as it is: its own navigation, quizzes and saved progress (in the page's browser storage).
+- The progress bar in the library is filled when the page answers the `claude:export` event with one row per lesson and a `Completed: yes/no` column. Pages without it still open; the card just shows "Text course".
+- Desktop runs the page in a sandboxed view with no access to Lumora or your files. Links to websites open in your browser.
+- Text-course progress stays on each device; it is not part of phone ↔ PC sync.
+
 ### Sync between phone and PC
 
 ```

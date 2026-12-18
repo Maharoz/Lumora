@@ -10,5 +10,8 @@ contextBridge.exposeInMainWorld('api', {
   openPath: p => ipcRenderer.invoke('open-path', p),
   getState: root => ipcRenderer.invoke('get-state', root),
   syncInfo: () => ipcRenderer.invoke('sync-info'),
+  textShow: (root, bounds) => ipcRenderer.invoke('text-show', root, bounds),
+  textBounds: bounds => ipcRenderer.invoke('text-bounds', bounds),
+  textHide: () => ipcRenderer.invoke('text-hide'),
   onSyncUpdated: cb => ipcRenderer.on('sync-updated', (_e, roots) => cb(roots)),
 });

@@ -17,17 +17,20 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
+import com.personal.lumora.data.Scanner
 import com.personal.lumora.data.Store
 import com.personal.lumora.data.SyncClient
 import com.personal.lumora.ui.CourseScreen
 import com.personal.lumora.ui.HomeScreen
 import com.personal.lumora.ui.LumoraTheme
+import com.personal.lumora.ui.TextCourseScreen
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -54,7 +57,10 @@ class MainActivity : ComponentActivity() {
                     HomeScreen(onOpenCourse = { openRoot = it })
                 } else {
                     BackHandler { openRoot = null }
-                    CourseScreen(root = root, onBack = { openRoot = null })
+                    // A folder with an HTML course page and no videos opens as a text course.
+                    val textPage = remember(root) { Scanner.textCoursePage(root) }
+                    if (textPage != null) TextCourseScreen(root = root, page = textPage, onBack = { openRoot = null })
+                    else CourseScreen(root = root, onBack = { openRoot = null })
                 }
             }
         }

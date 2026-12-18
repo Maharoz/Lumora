@@ -31,7 +31,39 @@ function persist(now) {
 }
 
 /* ---------------- library ---------------- */
+/* ---------------- text courses ---------------- */
+let textRoot = null;   // root of the open text course, if any
+
+function textBounds() {
+  const r = $('textView').getBoundingClientRect();
+  return { x: Math.round(r.left), y: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height) };
+}
+
+async function openTextCourse(c) {
+  if (course && current) { state.positions[current.id] = video.currentTime; persist(true); }
+  video.pause();
+  course = null; current = null;
+  $('libraryView').classList.add('hidden');
+  $('playerView').classList.add('hidden');
+  $('progressPill').classList.add('hidden');
+  $('textView').classList.remove('hidden');
+  $('courseTitle').textContent = c.title;
+  document.title = c.title + ' | Lumora';
+  textRoot = c.root;
+  await window.api.textShow(c.root, textBounds());
+}
+
+async function closeTextCourse() {
+  if (!textRoot) return;
+  textRoot = null;
+  $('textView').classList.add('hidden');
+  await window.api.textHide();
+}
+
+new ResizeObserver(() => { if (textRoot) window.api.textBounds(textBounds()); }).observe($('textView'));
+
 async function showLibrary() {
+  await closeTextCourse();
   if (course && current) { state.positions[current.id] = video.currentTime; persist(true); }
   video.pause();
   course = null; current = null;
@@ -50,13 +82,14 @@ async function showLibrary() {
   }
   cards.innerHTML = list.map((c, i) => {
     const pct = c.total ? Math.round((c.done / c.total) * 100) : 0;
+    const count = c.kind === 'text' ? (c.total ? `${c.total} lessons · Text course` : 'Text course') : `${c.total} lectures`;
     return `<div class="card" data-i="${i}">
       <button class="card-remove" data-rm="${i}" title="Remove from library">✕</button>
       <div class="card-thumb">${esc(c.title.trim().charAt(0).toUpperCase())}</div>
       <div class="card-body">
         <div class="card-title">${esc(c.title)}</div>
         <div class="bar"><div style="width:${pct}%"></div></div>
-        <div class="card-meta">${pct ? pct + '% complete' : 'START COURSE'} · ${c.total} lectures</div>
+        <div class="card-meta">${pct ? pct + '% complete' : 'START COURSE'} · ${count}</div>
       </div></div>`;
   }).join('');
   cards.querySelectorAll('.card').forEach(el => {
@@ -77,6 +110,8 @@ async function addCourse() {
 async function openCourse(root) {
   const res = await window.api.openCourse(root);
   if (res.error) { alert(res.error); return; }
+  if (res.course.kind === 'text') { openTextCourse(res.course); return; }
+  await closeTextCourse();
   course = res.course;
   state = Object.assign({ completed: {}, positions: {}, durations: {}, notes: [], last: null }, res.state);
   flat = course.sections.flatMap(s => s.lectures);
@@ -423,7 +458,7 @@ window.api.onSyncUpdated(async roots => {
   if (course && roots.includes(course.root)) {
     const fresh = await window.api.getState(course.root);
     if (fresh) { state.completed = fresh.completed || {}; state.changedAt = fresh.changedAt || {}; refreshMarks(); }
-  } else if (!course) {
+  } else if (!course && !textRoot) {
     showLibrary();
   }
   const pill = $('syncPill');

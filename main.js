@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
+const { app, BrowserWindow, WebContentsView, ipcMain, dialog, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
@@ -99,6 +99,36 @@ function scanCourse(root) {
   return { root, title: path.basename(root), sections };
 }
 
+/* ---------- Text courses ----------
+ * A folder with no videos but with an HTML course page is a "text course".
+ * A course can ship two pages: "<name>.html" for desktop and "<name> mobile.html" for the phone.
+ * The desktop prefers the page without "mobile" in its name and falls back to the other. */
+const PAGE_EXT = new Set(['.html', '.htm']);
+const MOBILE_RE = /[\s._-]*mobile$/i;
+
+function textPage(root) {
+  let files = [];
+  try {
+    files = fs.readdirSync(root)
+      .filter(f => PAGE_EXT.has(path.extname(f).toLowerCase()) && !f.startsWith('.'))
+      .filter(f => { try { return fs.statSync(path.join(root, f)).isFile(); } catch { return false; } })
+      .sort(natSort);
+  } catch { return null; }
+  if (!files.length) return null;
+  const desktop = files.find(f => !MOBILE_RE.test(f.slice(0, -path.extname(f).length)));
+  return path.join(root, desktop || files[0]);
+}
+
+// Asks the page for its progress. Pages that listen for the "claude:export" event answer with one row
+// per lesson ({ Completed: 'yes' | 'no', ... }); other pages simply report nothing.
+const PROGRESS_JS = `(() => {
+  let rows = null;
+  try { dispatchEvent(new CustomEvent('claude:export', { detail: { setRows: (_s, r) => { rows = r; } } })); } catch (e) {}
+  if (!Array.isArray(rows) || !rows.length) return null;
+  const done = rows.filter(r => /^(yes|true|done|completed)$/i.test(String((r && (r.Completed ?? r.completed)) ?? ''))).length;
+  return { done, total: rows.length };
+})()`;
+
 function srtToVtt(text) {
   return 'WEBVTT\n\n' + text.replace(/\r/g, '').replace(/(\d{2}:\d{2}:\d{2}),(\d{3})/g, '$1.$2');
 }
@@ -123,6 +153,14 @@ function createWindow() {
     },
   });
   win.loadFile(path.join(__dirname, 'src', 'index.html'));
+  // Save the open text course's progress before the window goes away.
+  let closing = false;
+  win.on('close', e => {
+    if (!textView || closing) return;
+    e.preventDefault();
+    closing = true;
+    closeTextView().finally(() => win.close());
+  });
 }
 
 ipcMain.handle('pick-folder', async () => {
@@ -132,7 +170,12 @@ ipcMain.handle('pick-folder', async () => {
 
 ipcMain.handle('open-course', (_e, root) => {
   if (!fs.existsSync(root)) return { error: 'Folder not found: ' + root };
-  const course = scanCourse(root);
+  let course = scanCourse(root);
+  if (!course.sections.length) {
+    const page = textPage(root);
+    if (!page) return { error: 'No videos or course page (.html) found in this folder.' };
+    course = { root, title: path.basename(root), kind: 'text', page };
+  }
   const data = loadData();
   data.recent = [root, ...data.recent.filter(r => r !== root)].slice(0, 50);
   if (!data.courses[root]) {
@@ -154,6 +197,10 @@ ipcMain.handle('get-library', () => {
     const st = data.courses[root] || {};
     const course = scanCourse(root);
     const total = course.sections.reduce((a, s) => a + s.lectures.length, 0);
+    if (!total && textPage(root)) {
+      const t = st.text || {};
+      return { root, title: course.title, kind: 'text', total: t.total || 0, done: t.done || 0 };
+    }
     const done = Object.keys(st.completed || {}).length;
     return { root, title: course.title, total, done };
   });
@@ -194,6 +241,67 @@ ipcMain.handle('read-subtitle', (_e, file) => {
 });
 
 ipcMain.handle('open-path', (_e, p) => shell.openPath(p));
+
+/* The text course page runs in its own view: sandboxed, no access to Lumora's API,
+ * with its own storage partition so its saved progress stays separate from Lumora's settings. */
+let textView = null;
+let textRoot = null;
+let textTimer = null;
+
+async function saveTextProgress() {
+  if (!textView || !textRoot) return;
+  const root = textRoot;
+  try {
+    const p = await textView.webContents.executeJavaScript(PROGRESS_JS);
+    if (!p || !Number.isFinite(p.done) || !Number.isFinite(p.total)) return;
+    const data = loadData();
+    const st = data.courses[root];
+    if (st && (!st.text || st.text.done !== p.done || st.text.total !== p.total)) {
+      st.text = { done: p.done, total: p.total };
+      saveData(data);
+    }
+  } catch { /* page not ready or no progress hook */ }
+}
+
+async function closeTextView() {
+  if (!textView) return;
+  clearInterval(textTimer);
+  await saveTextProgress();
+  const view = textView;
+  textView = null; textRoot = null;
+  if (win && !win.isDestroyed()) win.contentView.removeChildView(view);
+  view.webContents.close();
+}
+
+const isWeb = u => /^https?:/i.test(u);
+
+ipcMain.handle('text-show', async (_e, root, bounds) => {
+  await closeTextView();
+  const page = textPage(root);
+  if (!page) return false;
+  const url = pathToFileURL(page).href;
+  textView = new WebContentsView({
+    webPreferences: { partition: 'persist:courses', sandbox: true, contextIsolation: true, nodeIntegration: false },
+  });
+  textRoot = root;
+  const wc = textView.webContents;
+  wc.setWindowOpenHandler(({ url: u }) => { if (isWeb(u)) shell.openExternal(u); return { action: 'deny' }; });
+  wc.on('will-navigate', (e, u) => {
+    if (u.split('#')[0] === url) return;
+    e.preventDefault();
+    if (isWeb(u)) shell.openExternal(u);
+  });
+  wc.on('did-navigate-in-page', saveTextProgress);
+  wc.on('did-finish-load', saveTextProgress);
+  textTimer = setInterval(saveTextProgress, 15000);
+  win.contentView.addChildView(textView);
+  textView.setBounds(bounds);
+  wc.loadURL(url);
+  return true;
+});
+
+ipcMain.handle('text-bounds', (_e, bounds) => { if (textView) textView.setBounds(bounds); });
+ipcMain.handle('text-hide', closeTextView);
 
 app.whenReady().then(() => {
   migrateOldData();

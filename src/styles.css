@@ -78,6 +78,7 @@ button { font: inherit; cursor: pointer; }
 
 /* ---------- Player layout ---------- */
 .player-layout { flex: 1; display: flex; min-height: 0; }
+.text-view { flex: 1; min-height: 0; background: #fff; }
 .left { flex: 1; min-width: 0; overflow-y: auto; }
 .video-wrap {
   position: relative; background: #000; width: 100%;
